@@ -20,6 +20,10 @@
             </div>
         </div>
 
+        <div style="text-align: center; color: rgba(255,255,255,0.5); font-size: 0.7em; margin-bottom: 10px;">
+            Sala: <span id="id-sala-display">---</span>
+        </div>
+
         <div class="racha-badge">
             <i class="fa-solid fa-fire"></i> Racha: <span id="racha-val">0</span> días
         </div>
@@ -54,23 +58,36 @@
     <script type="module">
         import { db, doc, onSnapshot, updateDoc } from './firebase-config.js';
 
-        // Identificar usuario
+        // 1. IDENTIFICAR USUARIO Y SALA
         const miRol = localStorage.getItem('miRol');
-        if(!miRol) window.location.href = 'index.html';
+        const salaActual = localStorage.getItem('salaActual');
 
-        // Escuchar cambios en TIEMPO REAL de la base de datos
-        const partidaRef = doc(db, "juego", "pareja_unica");
+        // Seguridad: Si no hay rol o no hay sala, volver al login
+        if(!miRol || !salaActual) {
+            window.location.href = 'index.html';
+        } else {
+            document.getElementById('id-sala-display').innerText = salaActual;
+        }
 
-        onSnapshot(partidaRef, (doc) => {
-            if (doc.exists()) {
-                const data = doc.data();
-                document.getElementById('score1').innerText = data.puntosJugador1;
-                document.getElementById('score2').innerText = data.puntosJugador2;
-                document.getElementById('racha-val').innerText = data.racha;
+        // 2. ESCUCHAR LA SALA DINÁMICA EN TIEMPO REAL
+        // Cambiamos "juego/pareja_unica" por "salas/salaActual"
+        const partidaRef = doc(db, "salas", salaActual);
+
+        onSnapshot(partidaRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                // Sincronizamos los puntos de la sala específica
+                document.getElementById('score1').innerText = data.puntosJugador1 || 0;
+                document.getElementById('score2').innerText = data.puntosJugador2 || 0;
+                document.getElementById('racha-val').innerText = data.racha || 0;
+            } else {
+                console.error("La sala fue eliminada.");
+                alert("La sala ya no existe.");
+                cerrarSesion();
             }
         });
 
-        // Lógica de la Mascota
+        // Lógica de la Mascota (Mantenida igual)
         const mensajesAmor = [
             "¡Eres mi persona favorita! ❤️",
             "¿Sabías que te amo mucho?",
@@ -83,17 +100,13 @@
         window.tocarMascota = () => {
             const burbuja = document.getElementById('mensaje-burbuja');
             const mascota = document.getElementById('mascota');
-            
-            // Efecto visual
             mascota.style.transform = "scale(0.9) rotate(5deg)";
             setTimeout(() => mascota.style.transform = "scale(1) rotate(0deg)", 200);
 
-            // Mensaje aleatorio
             const mensajeRandom = mensajesAmor[Math.floor(Math.random() * mensajesAmor.length)];
             burbuja.innerText = mensajeRandom;
             burbuja.classList.add('visible');
 
-            // Ocultar mensaje después de 3 segundos
             setTimeout(() => {
                 burbuja.classList.remove('visible');
             }, 3000);
@@ -104,18 +117,17 @@
             window.location.href = url;
         }
 
+        // 3. CERRAR SESIÓN (Limpia la sala para poder crear otra)
         window.cerrarSesion = () => {
-            localStorage.removeItem('miRol');
-            window.location.href = 'index.html';
+            if(confirm("¿Quieres salir de la sala actual?")) {
+                localStorage.removeItem('miRol');
+                localStorage.removeItem('salaActual');
+                window.location.href = 'index.html';
+            }
         }
 
-        // CERRAR MENU AL TOCAR FUERA (Implementación solicitada)
-        // Como aquí no tenemos menús desplegables flotantes sino botones directos,
-        // esta función asegura que cualquier elemento "activo" pierda foco al tocar el fondo.
         document.addEventListener('click', (e) => {
             if(e.target.id === 'main-container') {
-                // Si hubiera un menu desplegable, aquí se cerraría.
-                // Por ahora, ocultamos la burbuja si tocas fuera.
                 document.getElementById('mensaje-burbuja').classList.remove('visible');
             }
         });

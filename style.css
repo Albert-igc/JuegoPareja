@@ -15,7 +15,7 @@
     padding: 0;
     box-sizing: border-box;
     font-family: 'Poppins', sans-serif;
-    -webkit-tap-highlight-color: transparent; /* Quita el azul al tocar en móvil */
+    -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -48,6 +48,10 @@ body {
     100% { opacity: 1; transform: scale(1); }
 }
 
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
 /* --- CONTENEDORES GLASS --- */
 .login-container, .dashboard-container {
     background: var(--glass);
@@ -61,6 +65,48 @@ body {
     text-align: center;
     box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
     animation: popIn 0.8s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+}
+
+/* --- ESTILOS PARA EL SISTEMA DE SALAS --- */
+.input-codigo {
+    padding: 12px;
+    border-radius: 10px;
+    border: 2px solid var(--secondary);
+    text-align: center;
+    font-size: 1.2rem;
+    text-transform: uppercase;
+    width: 100%;
+    margin-bottom: 15px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #333;
+    outline: none;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid rgba(255,255,255,0.3);
+    border-top: 4px solid white;
+    border-radius: 50%;
+    margin: 10px auto;
+    animation: spin 1s linear infinite;
+}
+
+/* --- BARRA DE PROGRESO DEL JUEGO --- */
+.barra-progreso {
+    width: 100%;
+    height: 10px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+    margin: 20px 0;
+    overflow: hidden;
+}
+
+#progreso-relleno {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.5s ease;
 }
 
 /* --- ELEMENTOS UI --- */
@@ -82,6 +128,8 @@ h1 {
     font-size: 1.1rem;
     cursor: pointer;
     transition: transform 0.2s, background 0.2s;
+    text-decoration: none;
+    text-align: center;
 }
 
 .btn-jugador:hover, .btn-accion:hover {
@@ -131,8 +179,9 @@ h1 {
     opacity: 0;
     transform: translateY(10px);
     transition: all 0.3s ease;
-    pointer-events: none; /* Para que no estorbe el click */
+    pointer-events: none;
     width: 150px;
+    z-index: 10;
 }
 
 .burbuja-mensaje.visible {

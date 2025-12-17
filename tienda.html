@@ -93,6 +93,7 @@
             font-size: 0.9rem;
             display: flex;
             justify-content: space-between;
+            color: white;
         }
     </style>
 </head>
@@ -101,7 +102,7 @@
     <div class="dashboard-container" style="max-width: 500px;">
         
         <div class="header-tienda">
-            <button onclick="window.location.href='dashboard.html'" style="background:none; border:none; color:white; font-size:1.5rem;">
+            <button onclick="window.location.href='dashboard.html'" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">
                 <i class="fa-solid fa-arrow-left"></i>
             </button>
             <div class="monedas">
@@ -109,12 +110,11 @@
             </div>
         </div>
 
-        <h2 style="margin-bottom: 15px; text-align: center;">Tienda de Deseos ✨</h2>
+        <h2 style="margin-bottom: 15px; text-align: center; color: white;">Tienda de Deseos ✨</h2>
 
-        <div class="grid-productos" id="lista-productos">
-            </div>
+        <div class="grid-productos" id="lista-productos"></div>
 
-        <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-receipt"></i> Canjeados recientemente</h3>
+        <h3 style="margin-bottom: 10px; color: white;"><i class="fa-solid fa-receipt"></i> Canjeados recientemente</h3>
         <div class="historial-area" id="lista-historial">
             <div style="text-align: center; color: #ccc;">Cargando historial...</div>
         </div>
@@ -124,12 +124,14 @@
     <script type="module">
         import { db, doc, updateDoc, onSnapshot, getDoc, arrayUnion } from './firebase-config.js';
 
+        // 1. CONFIGURACIÓN DINÁMICA
         const rol = localStorage.getItem('miRol');
-        if (!rol) window.location.href = 'index.html';
+        const salaActual = localStorage.getItem('salaActual');
 
-        const partidaRef = doc(db, "juego", "pareja_unica");
+        if (!rol || !salaActual) window.location.href = 'index.html';
+
+        const partidaRef = doc(db, "salas", salaActual);
         
-        // --- CATÁLOGO DE PRODUCTOS (Puedes agregar más aquí) ---
         const productos = [
             { nombre: "Masaje de 15 min", precio: 500, icono: "fa-hands-bubbles" },
             { nombre: "Cena donde yo elija", precio: 800, icono: "fa-utensils" },
@@ -137,47 +139,42 @@
             { nombre: "Noche de Pelis", precio: 400, icono: "fa-film" },
             { nombre: "Desayuno en la cama", precio: 600, icono: "fa-mug-hot" },
             { nombre: "Me perdonas una", precio: 1000, icono: "fa-hand-holding-heart" },
-            { nombre: "Fantasía Hot 🔥", precio: 2000, icono: "fa-fire" },
+            { nombre: "Vale por un helado", precio: 200, icono: "fa-ice-cream" },
             { nombre: "Día sin peleas", precio: 300, icono: "fa-peace" }
         ];
 
-        // 1. Renderizar productos en pantalla
+        // 2. Renderizar productos
         const grid = document.getElementById('lista-productos');
         grid.innerHTML = productos.map((prod, index) => `
             <div class="card-producto">
                 <i class="fa-solid ${prod.icono} icono-producto"></i>
-                <b>${prod.nombre}</b>
+                <b style="color:white;">${prod.nombre}</b>
                 <div class="precio-badge">${prod.precio} pts</div>
                 <button class="btn-comprar" onclick="comprar(${index})">Canjear</button>
             </div>
         `).join('');
 
-        // 2. Escuchar Puntos y Historial en Tiempo Real
         let misPuntosActuales = 0;
 
+        // 3. Escuchar Puntos y Historial
         onSnapshot(partidaRef, (docSnap) => {
             if (docSnap.exists()) {
                 const data = docSnap.data();
-                
-                // Actualizar mis puntos visualmente
                 const puntosPropiedad = rol === 'jugador1' ? 'puntosJugador1' : 'puntosJugador2';
-                misPuntosActuales = data[puntosPropiedad];
+                misPuntosActuales = data[puntosPropiedad] || 0;
                 document.getElementById('mis-puntos').innerText = misPuntosActuales;
 
-                // Actualizar historial
                 renderizarHistorial(data.historialCompras || []);
             }
         });
 
-        // 3. Función de Comprar
+        // 4. Función de Compra
         window.comprar = async (index) => {
             const prod = productos[index];
 
             if (misPuntosActuales >= prod.precio) {
-                const confirmar = confirm(`¿Seguro quieres gastar ${prod.precio} puntos en "${prod.nombre}"?`);
+                const confirmar = confirm(`¿Quieres canjear "${prod.nombre}" por ${prod.precio} puntos?`);
                 if (confirmar) {
-                    
-                    // Nombre bonito para el historial
                     const quien = rol === 'jugador1' ? 'Él' : 'Ella';
                     const nuevoItem = {
                         msg: `${quien} canjeó: ${prod.nombre}`,
@@ -186,27 +183,28 @@
 
                     const puntosPropiedad = rol === 'jugador1' ? 'puntosJugador1' : 'puntosJugador2';
 
-                    // Actualizar en Firebase (Restar puntos y añadir al historial)
-                    await updateDoc(partidaRef, {
-                        [puntosPropiedad]: misPuntosActuales - prod.precio,
-                        historialCompras: arrayUnion(nuevoItem)
-                    });
-
-                    alert("¡Canjeado con éxito! Tu pareja ya puede verlo.");
+                    try {
+                        await updateDoc(partidaRef, {
+                            [puntosPropiedad]: misPuntosActuales - prod.precio,
+                            historialCompras: arrayUnion(nuevoItem)
+                        });
+                        alert("¡Deseo canjeado! Prepárate para disfrutarlo ❤️");
+                    } catch (error) {
+                        alert("Error al procesar el canje. Intenta de nuevo.");
+                    }
                 }
             } else {
-                alert("Ups, no tienes puntos suficientes. ¡A jugar más!");
+                alert("¡Necesitas más puntos! Sigue jugando con tu pareja para ganar más. ❤️");
             }
         };
 
         function renderizarHistorial(lista) {
             const divHistorial = document.getElementById('lista-historial');
             if (lista.length === 0) {
-                divHistorial.innerHTML = '<div style="text-align: center; color: #eee;">Aún no han canjeado nada.</div>';
+                divHistorial.innerHTML = '<div style="text-align: center; color: #eee;">Aún no hay canjes.</div>';
                 return;
             }
 
-            // Mostrar los últimos primero (reverse)
             divHistorial.innerHTML = lista.slice().reverse().map(item => `
                 <div class="item-historial">
                     <span>${item.msg}</span>
