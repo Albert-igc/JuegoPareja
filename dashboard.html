@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Nuestro Espacio</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+
+    <div class="dashboard-container" id="main-container">
+        
+        <div class="header-puntos">
+            <div id="puntos-el">
+                <i class="fa-solid fa-mars"></i> Él: <span id="score1">0</span>
+            </div>
+            <div id="puntos-ella">
+                <i class="fa-solid fa-venus"></i> Ella: <span id="score2">0</span>
+            </div>
+        </div>
+
+        <div class="racha-badge">
+            <i class="fa-solid fa-fire"></i> Racha: <span id="racha-val">0</span> días
+        </div>
+
+        <div class="mascota-area" onclick="tocarMascota()">
+            <div class="burbuja-mensaje" id="mensaje-burbuja">¡Te extrañaba! ❤️</div>
+            <img src="https://cdn-icons-png.flaticon.com/512/616/616408.png" alt="Mascota" class="mascota-img" id="mascota">
+        </div>
+
+        <h2>¿Qué haremos hoy?</h2>
+
+        <div class="menu-grid">
+            <div class="card-menu" onclick="irA('juego.html')">
+                <i class="fa-solid fa-gamepad" style="color: #ff7eb3;"></i>
+                <span>Jugar</span>
+            </div>
+            <div class="card-menu" onclick="irA('tienda.html')">
+                <i class="fa-solid fa-store" style="color: #78ffd6;"></i>
+                <span>Tienda</span>
+            </div>
+            <div class="card-menu" onclick="irA('calendario.html')">
+                <i class="fa-regular fa-calendar-heart" style="color: #ffe66d;"></i>
+                <span>Fechas</span>
+            </div>
+            <div class="card-menu" onclick="cerrarSesion()">
+                <i class="fa-solid fa-door-open"></i>
+                <span>Salir</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, doc, onSnapshot, updateDoc } from './firebase-config.js';
+
+        // Identificar usuario
+        const miRol = localStorage.getItem('miRol');
+        if(!miRol) window.location.href = 'index.html';
+
+        // Escuchar cambios en TIEMPO REAL de la base de datos
+        const partidaRef = doc(db, "juego", "pareja_unica");
+
+        onSnapshot(partidaRef, (doc) => {
+            if (doc.exists()) {
+                const data = doc.data();
+                document.getElementById('score1').innerText = data.puntosJugador1;
+                document.getElementById('score2').innerText = data.puntosJugador2;
+                document.getElementById('racha-val').innerText = data.racha;
+            }
+        });
+
+        // Lógica de la Mascota
+        const mensajesAmor = [
+            "¡Eres mi persona favorita! ❤️",
+            "¿Sabías que te amo mucho?",
+            "¡Sigue sumando puntos!",
+            "Hoy te ves increíble ✨",
+            "Un besito para ti 💋",
+            "¡Vamos por esa racha!"
+        ];
+
+        window.tocarMascota = () => {
+            const burbuja = document.getElementById('mensaje-burbuja');
+            const mascota = document.getElementById('mascota');
+            
+            // Efecto visual
+            mascota.style.transform = "scale(0.9) rotate(5deg)";
+            setTimeout(() => mascota.style.transform = "scale(1) rotate(0deg)", 200);
+
+            // Mensaje aleatorio
+            const mensajeRandom = mensajesAmor[Math.floor(Math.random() * mensajesAmor.length)];
+            burbuja.innerText = mensajeRandom;
+            burbuja.classList.add('visible');
+
+            // Ocultar mensaje después de 3 segundos
+            setTimeout(() => {
+                burbuja.classList.remove('visible');
+            }, 3000);
+        };
+
+        // Navegación
+        window.irA = (url) => {
+            window.location.href = url;
+        }
+
+        window.cerrarSesion = () => {
+            localStorage.removeItem('miRol');
+            window.location.href = 'index.html';
+        }
+
+        // CERRAR MENU AL TOCAR FUERA (Implementación solicitada)
+        // Como aquí no tenemos menús desplegables flotantes sino botones directos,
+        // esta función asegura que cualquier elemento "activo" pierda foco al tocar el fondo.
+        document.addEventListener('click', (e) => {
+            if(e.target.id === 'main-container') {
+                // Si hubiera un menu desplegable, aquí se cerraría.
+                // Por ahora, ocultamos la burbuja si tocas fuera.
+                document.getElementById('mensaje-burbuja').classList.remove('visible');
+            }
+        });
+    </script>
+</body>
+</html>

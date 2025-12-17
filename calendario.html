@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fechas Importantes</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Estilos Agenda */
+        .form-agregar {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            display: flex;
+            gap: 10px;
+            flex-direction: column;
+        }
+
+        input {
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: rgba(255,255,255,0.8);
+            width: 100%;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        .lista-eventos {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .evento-card {
+            background: rgba(255,255,255,0.15);
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 5px solid #ff758c;
+            animation: popIn 0.5s ease;
+        }
+
+        .evento-info h4 { margin: 0; font-size: 1.1rem; }
+        .evento-info small { color: #eee; font-size: 0.9rem; }
+        
+        .badge-dias {
+            background: #fff;
+            color: #ff758c;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-top: 5px;
+            display: inline-block;
+        }
+
+        .btn-borrar {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.5);
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 5px;
+        }
+        .btn-borrar:hover { color: #ff4757; }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container" style="max-width: 500px;">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button onclick="window.location.href='dashboard.html'" style="background:none; border:none; color:white; font-size:1.5rem;">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <h2>Fechas Especiales ❤️</h2>
+            <div></div>
+        </div>
+
+        <div class="form-agregar">
+            <input type="text" id="titulo-evento" placeholder="¿Qué celebramos? (Ej: Aniversario)">
+            <input type="date" id="fecha-evento">
+            <button class="btn-accion" onclick="agregarEvento()">Guardar Fecha</button>
+        </div>
+
+        <div class="lista-eventos" id="contenedor-eventos">
+            <div style="text-align:center; margin-top:20px;">Cargando fechas...</div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // IMPORTANTE: getDoc está importado aquí arriba para que no dé error
+        import { db, doc, updateDoc, onSnapshot, arrayUnion, getDoc } from './firebase-config.js';
+
+        const partidaRef = doc(db, "juego", "pareja_unica");
+
+        // 1. ESCUCHAR EVENTOS
+        onSnapshot(partidaRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                const eventos = data.calendario || []; // Si no hay lista, crea una vacía
+                renderizarEventos(eventos);
+            }
+        });
+
+        // 2. RENDERIZAR (MOSTRAR) EVENTOS
+        function renderizarEventos(eventos) {
+            const contenedor = document.getElementById('contenedor-eventos');
+            
+            if (eventos.length === 0) {
+                contenedor.innerHTML = '<div style="text-align:center; opacity:0.7;">No hay fechas guardadas. ¡Agreguen una!</div>';
+                return;
+            }
+
+            // Ordenar por fecha (las más cercanas primero)
+            eventos.sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+
+            contenedor.innerHTML = eventos.map((evt) => {
+                const diasRestantes = calcularDias(evt.fecha);
+                const textoDias = diasRestantes === 0 ? "¡Es hoy!" : 
+                                  diasRestantes > 0 ? `Faltan ${diasRestantes} días` : 
+                                  "Ya pasó";
+                
+                // Poner gris si ya pasó
+                const estiloPasado = diasRestantes < 0 ? 'opacity: 0.6; border-left-color: #888;' : '';
+
+                return `
+                    <div class="evento-card" style="${estiloPasado}">
+                        <div class="evento-info">
+                            <h4>${evt.titulo}</h4>
+                            <small><i class="fa-regular fa-calendar"></i> ${formatearFecha(evt.fecha)}</small><br>
+                            ${diasRestantes >= 0 ? `<span class="badge-dias">${textoDias}</span>` : ''}
+                        </div>
+                        <button class="btn-borrar" onclick="borrarEvento('${evt.id}')">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 3. AGREGAR EVENTO
+        window.agregarEvento = async () => {
+            const titulo = document.getElementById('titulo-evento').value;
+            const fecha = document.getElementById('fecha-evento').value;
+
+            if (!titulo || !fecha) return alert("Completa los datos por favor.");
+
+            const nuevoEvento = {
+                id: Date.now().toString(), // ID único
+                titulo: titulo,
+                fecha: fecha
+            };
+
+            await updateDoc(partidaRef, {
+                calendario: arrayUnion(nuevoEvento)
+            });
+
+            // Limpiar campos
+            document.getElementById('titulo-evento').value = "";
+            document.getElementById('fecha-evento').value = "";
+        };
+
+        // 4. BORRAR EVENTO (Ahora funciona sin errores)
+        window.borrarEvento = async (idBorrar) => {
+            if(!confirm("¿Borrar esta fecha?")) return;
+
+            // Leemos la lista actual de Firebase
+            const snap = await getDoc(partidaRef);
+            const data = snap.data();
+            const listaActual = data.calendario || [];
+
+            // Quitamos el evento que tenga ese ID
+            const nuevaLista = listaActual.filter(evento => evento.id !== idBorrar);
+
+            // Subimos la lista nueva
+            await updateDoc(partidaRef, {
+                calendario: nuevaLista
+            });
+        };
+
+        // --- UTILIDADES ---
+        function calcularDias(fechaDestino) {
+            const hoy = new Date();
+            hoy.setHours(0,0,0,0);
+            const destino = new Date(fechaDestino);
+            // Ajuste de zona horaria para que sea exacto
+            const destinoAjustado = new Date(destino.getTime() + destino.getTimezoneOffset() * 60000);
+            
+            const diffTime = destinoAjustado - hoy;
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+        }
+
+        function formatearFecha(fechaStr) {
+            // Convierte 2023-12-25 a 25/12/2023
+            const partes = fechaStr.split('-');
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+    </script>
+</body>
+</html>
